@@ -66,6 +66,12 @@ function submitQuestionnaire(data) {
     const responses = sheet_(book, 'Responses', ['Response ID', 'Submitted UTC', 'Email status', ...Object.values(FIELDS)]);
     const issueSheet = sheet_(book, 'Issues', ['Response ID', 'Issue #', 'Type', 'Category', 'Impact', 'Description']);
     const existing = responses.getRange(1, 1, responses.getLastRow()).createTextFinder(id).matchEntireCell(true).findNext();
+    if (!existing) {
+      const orphanedIssues = issueSheet.getRange(1, 1, issueSheet.getLastRow())
+        .createTextFinder(id).matchEntireCell(true).findAll();
+      orphanedIssues.sort((a, b) => b.getRow() - a.getRow())
+        .forEach(cell => issueSheet.deleteRow(cell.getRow()));
+    }
     if (!existing && issues.length) {
       const rows = issues.map((issue, i) => [id, i + 1, ...issue.map(cell_)]);
       const first = issueSheet.getLastRow() + 1;
@@ -137,4 +143,12 @@ function installEmailRetry_() {
   if (!ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === 'retryPendingEmails_')) {
     ScriptApp.newTrigger('retryPendingEmails_').timeBased().everyHours(1).create();
   }
+}
+
+function configureQuestionnaire() {
+  const book = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID'));
+  sheet_(book, 'Responses', ['Response ID', 'Submitted UTC', 'Email status', ...Object.values(FIELDS)]);
+  sheet_(book, 'Issues', ['Response ID', 'Issue #', 'Type', 'Category', 'Impact', 'Description']);
+  installEmailRetry_();
+  console.log('Spreadsheet ready. Remaining daily email quota: ' + MailApp.getRemainingDailyQuota());
 }
